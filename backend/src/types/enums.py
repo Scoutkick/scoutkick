@@ -15,10 +15,9 @@ class MatchStatus(str, Enum):
 class CompLevel(str, Enum):
     INVALID = "invalid"
     QUAL = "qm"
-    EIGHTH = "ef"
-    QUARTER = "qf"
     SEMI = "sf"
     FINAL = "f"
+    DOUBLE_ELIM = "de"
 
 
 class EventStatus(str, Enum):
@@ -30,12 +29,22 @@ class EventStatus(str, Enum):
 
 class EventType(str, Enum):
     INVALID = "invalid"
-    REGIONAL = "regional"
-    DISTRICT = "district"
-    DISTRICT_CMP = "district_cmp"
-    CHAMPS_DIV = "champs_div"
-    EINSTEIN = "einstein"
-    OFFSEASON = "offseason"
+    SCRIMMAGE = "Scrimmage"
+    LEAGUE_MEET = "LeagueMeet"
+    QUALIFIER = "Qualifier"
+    LEAGUE_TOURNAMENT = "LeagueTournament"
+    CHAMPIONSHIP = "Championship"
+    FIRST_CHAMPIONSHIP = "FIRSTChampionship"
+    SUPER_QUALIFIER = "SuperQualifier"
+    OFFSEASON = "OffSeason"
+    PREMIER = "Premier"
+    KICKOFF = "Kickoff"
+    WORKSHOP = "Workshop"
+    DEMO_EXHIBITION = "DemoExhibition"
+    VOLUNTEER_SIGNUP = "VolunteerSignup"
+    PRACTICE_DAY = "PracticeDay"
+    INNOVATION_CHALLENGE = "InnovationChallenge"
+    OTHER = "Other"
 
     def is_champs(self: "EventType") -> bool:
-        return self in (EventType.CHAMPS_DIV, EventType.EINSTEIN)
+        return self == EventType.FIRST_CHAMPIONSHIP

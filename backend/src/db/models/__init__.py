@@ -1,4 +1,3 @@
-from src.db.models.create import match_dict_to_objs
 from src.db.models.etag import ETag
 from src.db.models.event import Event
 from src.db.models.main import Model
@@ -17,5 +16,4 @@ __all__ = [
     "TeamYear",
     "Team",
     "Year",
-    "match_dict_to_objs",
 ]
