@@ -3,14 +3,12 @@ from typing import Dict, Optional, Tuple
 
 from src.db.functions import clear_year
 from src.db.models import ETag, Event, Match, TeamEvent, TeamYear, Year
-from src.db.read import (
-    get_etags as get_etags_db,
-    get_events as get_events_db,
-    get_matches as get_matches_db,
-    get_team_events as get_team_events_db,
-    get_team_years as get_team_years_db,
-    get_year as get_year_db,
-)
+from src.db.read import get_etags as get_etags_db
+from src.db.read import get_events as get_events_db
+from src.db.read import get_matches as get_matches_db
+from src.db.read import get_team_events as get_team_events_db
+from src.db.read import get_team_years as get_team_years_db
+from src.db.read import get_year as get_year_db
 from src.db.write.main import write_year as write_year_db
 
 objs_type = Tuple[

@@ -48,7 +48,7 @@ async def get_years_cached(
 @router.get(
     "/year/{year}",
     summary="Query a single year",
-    description="Returns a single Year object. Requires a four-digit year, e.g. `2019`.",
+    description="Returns a single Year object. Requires a four-digit year, e.g. `2025`.",
 )
 @async_fail_gracefully_singular
 async def read_year(
@@ -65,7 +65,7 @@ async def read_year(
 @router.get(
     "/years",
     summary="Query multiple years",
-    response_description="Returns a list of Years since 2002. Older data is not available.",
+    response_description="Returns a list of Years since 2022. Older data is not available.",
 )
 @async_fail_gracefully_plural
 async def read_years(

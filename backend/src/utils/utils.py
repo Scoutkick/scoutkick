@@ -24,6 +24,10 @@ def get_match_name(key: str) -> str:
         set_num = key.split("sf")[1].split("m")[0]
         match_num = key.split("sf")[1].split("m")[1]
         return "Semis " + set_num + " Match " + match_num
+    elif "de" in key:
+        set_num = key.split("de")[1].split("m")[0]
+        match_num = key.split("de")[1].split("m")[1]
+        return "Double Elim " + set_num + " Match " + match_num
     elif "f" in key:
         return "Finals Match " + key.split("f")[1].split("m")[1]
 

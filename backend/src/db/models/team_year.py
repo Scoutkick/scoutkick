@@ -1,10 +1,10 @@
 from typing import Any, Dict, List, Optional, Tuple
 
-from sqlalchemy import Float, Integer, JSON, String
+from sqlalchemy import JSON, Float, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy.sql.schema import ForeignKeyConstraint, PrimaryKeyConstraint
 
-from src.breakdown import derived_breakdown, key_to_name
+from src.breakdown import HAS_RP, HAS_RP3, derived_breakdown, key_to_name
 from src.constants import CURR_YEAR
 from src.db.main import Base
 from src.db.models.main import Model, ModelORM, generate_attr_class
@@ -32,7 +32,7 @@ class TeamYearORM(Base, ModelORM):
     rookie_year: MOI = mapped_column(Integer, nullable=True)
 
     """PRE JOINS (FOR FRONTEND LOAD TIME)"""
-    next_event_key: MOS = mapped_column(String(10), nullable=True)
+    next_event_key: MOS = mapped_column(String(40), nullable=True)
     next_event_name: MOS = mapped_column(String(100), nullable=True)
     next_event_week: MOI = mapped_column(Integer, nullable=True)
     next_event_start_date: MOS = mapped_column(String(10), nullable=True)
@@ -167,8 +167,9 @@ class TeamYear(_TeamYear, Model):
         bd["total_points"] = self.epa
         if self.year >= 2016:
             pairs = list(key_to_name[self.year].items())
-            pairs += [("rp_1", "rp_1"), ("rp_2", "rp_2")]
-            if self.year >= 2025:
+            if HAS_RP.get(self.year, False):
+                pairs += [("rp_1", "rp_1"), ("rp_2", "rp_2")]
+            if HAS_RP3.get(self.year, False):
                 pairs += [("rp_3", "rp_3")]
             for key, name in pairs:
                 bd[name] = getattr(self, f"{key}_epa")

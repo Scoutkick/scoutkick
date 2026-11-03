@@ -4,7 +4,7 @@ from sqlalchemy import Boolean, Enum, Float, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy.sql.schema import ForeignKeyConstraint, PrimaryKeyConstraint
 
-from src.breakdown import derived_breakdown, key_to_name
+from src.breakdown import HAS_RP, HAS_RP3, derived_breakdown, key_to_name
 from src.db.main import Base
 from src.db.models.main import Model, ModelORM, generate_attr_class
 from src.db.models.types import MB, MF, MI, MOB, MOF, MOI, MOS, MS, values_callable
@@ -18,7 +18,7 @@ class TeamEventORM(Base, ModelORM):
     id: MOI = mapped_column(Integer, nullable=True)  # placeholder for backend API
     team: MI = mapped_column(Integer, index=True)
     year: MI = mapped_column(Integer, index=True)
-    event: MS = mapped_column(String(12), index=True)
+    event: MS = mapped_column(String(40), index=True)
 
     PrimaryKeyConstraint(team, event)
     ForeignKeyConstraint(["team"], ["teams.team"])
@@ -187,8 +187,9 @@ class TeamEvent(_TeamEvent, Model):
         bd["total_points"] = self.epa
         if self.year >= 2016:
             pairs = list(key_to_name[self.year].items())
-            pairs += [("rp_1", "rp_1"), ("rp_2", "rp_2")]
-            if self.year >= 2025:
+            if HAS_RP.get(self.year, False):
+                pairs += [("rp_1", "rp_1"), ("rp_2", "rp_2")]
+            if HAS_RP3.get(self.year, False):
                 pairs += [("rp_3", "rp_3")]
             for key, name in pairs:
                 bd[name] = getattr(self, f"{key}_epa")

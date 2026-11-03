@@ -82,7 +82,10 @@ async def get_team_events_cached(
 @router.get(
     "/team_event/{team}/{event}",
     summary="Query a single team event",
-    description="Returns a single Team Event object. Requires a team number and event key, e.g. `5511` and `2019ncwak`.",
+    description=(
+        "Returns a single Team Event object. Requires a team number and event "
+        "key, e.g. `34237` and `2025AEDUS1`."
+    ),
 )
 @async_fail_gracefully_singular
 async def read_team_event(response: Response, team: int, event: str) -> Dict[str, Any]:
@@ -98,7 +101,10 @@ async def read_team_event(response: Response, team: int, event: str) -> Dict[str
 @router.get(
     "/team_events",
     summary="Query multiple team events",
-    description="Returns up to 1000 team events at a time. Specify limit and offset to page through results.",
+    description=(
+        "Returns up to 1000 team events at a time. "
+        "Specify limit and offset to page through results."
+    ),
 )
 @async_fail_gracefully_plural
 async def read_team_events(

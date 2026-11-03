@@ -43,7 +43,7 @@ def process_year(objs: objs_type) -> objs_type:
     year = objs[0]
 
     mean = year.score_mean or 0
-    sd = year.score_sd or 0
+    sd = year.score_sd or 1.0
 
     curr_epas: Dict[int, float] = {}
 
@@ -80,6 +80,9 @@ def process_year(objs: objs_type) -> objs_type:
         state_epas[ty.state or ""].append((ty.team, ty.epa))
 
     epa_list.sort(reverse=True)
+    if not epa_list:
+        # Season has no events yet; keep the year row empty rather than crashing.
+        return objs
 
     def epa_tups_to_teams(v: List[Tuple[int, float]]):
         return [x[0] for x in sorted(v, reverse=True, key=lambda x: x[1])]
@@ -127,6 +130,8 @@ def process_year(objs: objs_type) -> objs_type:
 
     # YEAR
     def get_percentiles(arr: List[float]) -> Tuple[float, float, float, float]:
+        if not arr:
+            return 0, 0, 0, 0
         sorted_arr = sorted(arr, reverse=True)
         return (
             sorted_arr[int(len(sorted_arr) * 0.01)],
@@ -154,7 +159,7 @@ def process_year(objs: objs_type) -> objs_type:
             setattr(year, f"{key}_epa_25p", p25)
 
     # TEAM EVENTS
-    for te in sorted(objs[3].values(), key=lambda te: te.week):
+    for te in sorted(objs[3].values(), key=lambda te: te.time):
         unitless_epa: float = epa_to_unitless_epa(te.epa, mean, sd)
         te.unitless_epa = r(unitless_epa)
 

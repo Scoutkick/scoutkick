@@ -1,11 +1,11 @@
 from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
-from sqlalchemy import Boolean, Enum, Float, Integer, JSON, String
+from sqlalchemy import JSON, Boolean, Enum, Float, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy.sql.schema import ForeignKeyConstraint, PrimaryKeyConstraint
 
-from src.breakdown import key_to_name
+from src.breakdown import HAS_RP, HAS_RP3, key_to_name
 from src.db.main import Base
 from src.db.models.main import Model, ModelORM, generate_attr_class
 from src.db.models.types import MB, MI, MOB, MOF, MOI, MOS, MS, values_callable
@@ -17,9 +17,9 @@ class MatchORM(Base, ModelORM):
     """DECLARATION"""
 
     __tablename__ = "matches"
-    key: MS = mapped_column(String(20))
+    key: MS = mapped_column(String(40))
     year: MI = mapped_column(Integer, index=True)
-    event: MS = mapped_column(String(12), index=True)
+    event: MS = mapped_column(String(40), index=True)
 
     PrimaryKeyConstraint(key)
     ForeignKeyConstraint(["year"], ["years.year"])
@@ -256,8 +256,8 @@ class Match(_Match, Model):
         }
 
         if self.year >= 2016:
-            rps = ["rp_1", "rp_2"]
-            if self.year >= 2025:
+            rps = ["rp_1", "rp_2"] if HAS_RP.get(self.year, False) else []
+            if HAS_RP3.get(self.year, False):
                 rps += ["rp_3"]
 
             for rp in rps:

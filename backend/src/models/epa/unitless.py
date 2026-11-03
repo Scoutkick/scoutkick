@@ -9,7 +9,8 @@ from src.models.epa.constants import NORM_MEAN, NORM_SD
 
 
 def epa_to_unitless_epa(epa: float, mean: float, sd: float) -> float:
-    return NORM_MEAN + NORM_SD * (epa - mean / 3) / sd
+    # FTC alliances have two teams.
+    return NORM_MEAN + NORM_SD * (epa - mean / 2) / sd
 
 
 # For converting EPA to Norm EPA

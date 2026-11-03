@@ -73,7 +73,7 @@ async def get_matches_cached(
 @router.get(
     "/match/{match}",
     summary="Query a single match",
-    description="Returns a single Match object. Requires a match key, e.g. `2019ncwak_f1m1`.",
+    description="Returns a single Match object. Requires a match key, e.g. `2025AEDUS1_qm1`.",
 )
 @async_fail_gracefully_singular
 async def read_match(response: Response, match: str) -> Dict[str, Any]:
@@ -87,7 +87,10 @@ async def read_match(response: Response, match: str) -> Dict[str, Any]:
 @router.get(
     "/matches",
     summary="Query multiple matches",
-    description="Returns up to 1000 matches at a time. Specify limit and offset to page through results.",
+    description=(
+        "Returns up to 1000 matches at a time. "
+        "Specify limit and offset to page through results."
+    ),
 )
 @async_fail_gracefully_plural
 async def read_matches(

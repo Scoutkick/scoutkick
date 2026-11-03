@@ -77,7 +77,7 @@ async def get_events_cached(
 @router.get(
     "/event/{event}",
     summary="Query a single event",
-    description="Returns a single Event object. Requires an event key, e.g. `2019ncwak`.",
+    description="Returns a single Event object. Requires an event key, e.g. `2025AEDUS1`.",
 )
 @async_fail_gracefully_singular
 async def read_event(response: Response, event: str) -> Dict[str, Any]:
@@ -91,7 +91,10 @@ async def read_event(response: Response, event: str) -> Dict[str, Any]:
 @router.get(
     "/events",
     summary="Query multiple events",
-    description="Returns up to 1000 events at a time. Specify limit and offset to page through results.",
+    description=(
+        "Returns up to 1000 events at a time. "
+        "Specify limit and offset to page through results."
+    ),
 )
 @async_fail_gracefully_plural
 async def read_events(

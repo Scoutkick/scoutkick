@@ -5,6 +5,12 @@ from src.types.enums import CompLevel, EventType
 # FTCScout REST API (no auth required)
 READ_PREFIX = "https://api.ftcscout.org/rest/v1"
 
+
+def season_label(season: int) -> str:
+    """FTC seasons span two calendar years: 2025 -> '2025-2026'."""
+    return f"{season}-{season + 1}"
+
+
 # tournamentLevel (REST string) -> backend CompLevel
 TOURNAMENT_LEVEL_MAPPING: Dict[str, CompLevel] = {
     "Quals": CompLevel.QUAL,

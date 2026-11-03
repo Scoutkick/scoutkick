@@ -4,7 +4,7 @@ import numpy as np
 from sqlalchemy import Float, Integer
 from sqlalchemy.orm import mapped_column
 
-from src.breakdown import key_to_name
+from src.breakdown import HAS_RP, HAS_RP3, key_to_name
 from src.db.main import Base
 from src.db.models.main import Model, ModelORM, generate_attr_class
 from src.db.models.types import MF, MI, MOF
@@ -262,9 +262,6 @@ class Year(_Year, Model):
                 "no_foul_mean": self.no_foul_mean,
             }
             pairs = list(key_to_name[self.year].items())
-            pairs += [("rp_1", "rp_1"), ("rp_2", "rp_2")]
-            if self.year >= 2025:
-                pairs += [("rp_3", "rp_3")]
             for key, name in pairs:
                 clean["breakdown"][f"{name}_mean"] = getattr(self, f"{key}_mean")
                 if key != "tiebreaker":
@@ -275,41 +272,22 @@ class Year(_Year, Model):
                         "p25": getattr(self, f"{key}_epa_25p"),
                     }
 
-            rp_1_name = key_to_name[self.year]["rp_1"]
-            rp_2_name = key_to_name[self.year]["rp_2"]
-            clean["metrics"]["rp_pred"] = {
-                "season": {
-                    "count": self.rp_count,
-                    rp_1_name: {"error": self.epa_rp_1_error, "acc": self.epa_rp_1_acc},
-                    rp_2_name: {"error": self.epa_rp_2_error, "acc": self.epa_rp_2_acc},
-                },
-                "champs": {
-                    "count": self.champs_rp_count,
-                    rp_1_name: {
-                        "error": self.epa_champs_rp_1_error,
-                        "acc": self.epa_champs_rp_1_acc,
-                    },
-                    rp_2_name: {
-                        "error": self.epa_champs_rp_2_error,
-                        "acc": self.epa_champs_rp_2_acc,
-                    },
-                },
-            }
-
-        if self.year >= 2025:
-            rp_3_name = key_to_name[self.year]["rp_3"]
-            clean["metrics"]["rp_pred"]["season"][rp_3_name] = (
-                {
-                    "error": self.epa_rp_3_error,
-                    "acc": self.epa_rp_3_acc,
-                },
-            )
-
-            clean["metrics"]["rp_pred"]["champs"][rp_3_name] = (
-                {
-                    "error": self.epa_champs_rp_3_error,
-                    "acc": self.epa_champs_rp_3_acc,
-                },
-            )
+            if HAS_RP.get(self.year, False):
+                rps = ["rp_1", "rp_2"]
+                if HAS_RP3.get(self.year, False):
+                    rps.append("rp_3")
+                clean["metrics"]["rp_pred"] = {
+                    "season": {"count": self.rp_count},
+                    "champs": {"count": self.champs_rp_count},
+                }
+                for rp in rps:
+                    clean["metrics"]["rp_pred"]["season"][rp] = {
+                        "error": getattr(self, f"epa_{rp}_error"),
+                        "acc": getattr(self, f"epa_{rp}_acc"),
+                    }
+                    clean["metrics"]["rp_pred"]["champs"][rp] = {
+                        "error": getattr(self, f"epa_champs_{rp}_error"),
+                        "acc": getattr(self, f"epa_champs_{rp}_acc"),
+                    }
 
         return clean

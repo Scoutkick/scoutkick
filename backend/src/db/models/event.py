@@ -4,7 +4,7 @@ from sqlalchemy import Enum, Float, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy.sql.schema import ForeignKeyConstraint, PrimaryKeyConstraint
 
-from src.breakdown import key_to_name
+from src.breakdown import HAS_RP, HAS_RP3
 from src.db.main import Base
 from src.db.models.main import Model, ModelORM, generate_attr_class
 from src.db.models.types import MI, MOF, MOI, MOS, MS, values_callable
@@ -15,7 +15,7 @@ class EventORM(Base, ModelORM):
     """DECLARATION"""
 
     __tablename__ = "events"
-    key: MS = mapped_column(String(20))
+    key: MS = mapped_column(String(40))
     year: MI = mapped_column(Integer, index=True)
 
     PrimaryKeyConstraint(key)
@@ -153,24 +153,22 @@ class Event(_Event, Model):
             },
         }
 
-        if self.year >= 2016:
+        if HAS_RP.get(self.year, False):
             clean["metrics"]["rp_pred"] = {
                 "count": self.rp_count,
-                key_to_name[self.year]["rp_1"]: {
+                "rp_1": {
                     "error": self.epa_rp_1_error,
                     "acc": self.epa_rp_1_acc,
                 },
-                key_to_name[self.year]["rp_2"]: {
+                "rp_2": {
                     "error": self.epa_rp_2_error,
                     "acc": self.epa_rp_2_acc,
                 },
             }
-            if self.year >= 2025:
-                clean["metrics"]["rp_pred"][key_to_name[self.year]["rp_3"]] = (
-                    {
-                        "error": self.epa_rp_3_error,
-                        "acc": self.epa_rp_3_acc,
-                    },
-                )
+            if HAS_RP3.get(self.year, False):
+                clean["metrics"]["rp_pred"]["rp_3"] = {
+                    "error": self.epa_rp_3_error,
+                    "acc": self.epa_rp_3_acc,
+                }
 
         return clean

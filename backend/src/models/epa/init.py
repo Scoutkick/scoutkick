@@ -3,20 +3,17 @@ from typing import Optional, Tuple
 
 from src.constants import EPS
 from src.db.models import TeamYear, Year
-from src.models.epa.constants import (
-    INIT_PENALTY,
-    NORM_MEAN,
-    NORM_SD,
-    YEAR_ONE_WEIGHT,
-)
+from src.ftcscout.breakdown import HAS_RP, HAS_RP3
+from src.models.epa.constants import INIT_PENALTY, NORM_MEAN, NORM_SD, YEAR_ONE_WEIGHT
 from src.models.epa.math import EPARating, inv_unit_sigmoid
 
 
 @lru_cache(maxsize=None)
 def get_constants(year: Year) -> Tuple[int, float, float]:
-    num_teams = 2 if year.year <= 2004 else 3
+    # FTC alliances always have two teams.
+    num_teams = 2
     curr_mean = year.no_foul_mean or year.score_mean or 0
-    curr_sd = year.score_sd or 0
+    curr_sd = max(year.score_sd or 0, 1.0)
 
     return num_teams, curr_mean, curr_sd
 
@@ -48,11 +45,12 @@ def get_init_epa(
     sd_frac = (year_sd or 0) / (year_mean or 1)
     sd = mean * sd_frac
 
-    if year.year >= 2016:
-        # For ranking points, take inv sigmoid since later we will apply sigmoid
+    if HAS_RP.get(year.year, False):
+        # Ranking points are sigmoided during prediction, so invert here.
         mean[4] = max(-1, inv_unit_sigmoid(max(EPS, min(1 - EPS, mean[4]))))
         mean[5] = max(-1, inv_unit_sigmoid(max(EPS, min(1 - EPS, mean[5]))))
-        mean[6] = max(-1, inv_unit_sigmoid(max(EPS, min(1 - EPS, mean[6]))))
+        if HAS_RP3.get(year.year, False):
+            mean[6] = max(-1, inv_unit_sigmoid(max(EPS, min(1 - EPS, mean[6]))))
 
     curr_epa_mean = mean / num_teams + sd * curr_epa_z_score
 
