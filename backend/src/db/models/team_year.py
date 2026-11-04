@@ -26,7 +26,7 @@ class TeamYearORM(Base, ModelORM):
 
     """API COMPLETENESS"""
     name: MS = mapped_column(String(100))
-    country: MOS = mapped_column(String(30))
+    country: MOS = mapped_column(String(50))
     state: MOS = mapped_column(String(10))
     district: MOS = mapped_column(String(10))
     rookie_year: MOI = mapped_column(Integer, nullable=True)

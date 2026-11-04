@@ -4,7 +4,7 @@ from sqlalchemy import Enum, Float, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy.sql.schema import ForeignKeyConstraint, PrimaryKeyConstraint
 
-from src.breakdown import HAS_RP, HAS_RP3
+from src.breakdown import HAS_RP, HAS_RP3, key_to_name
 from src.db.main import Base
 from src.db.models.main import Model, ModelORM, generate_attr_class
 from src.db.models.types import MI, MOF, MOI, MOS, MS, values_callable
@@ -24,7 +24,7 @@ class EventORM(Base, ModelORM):
     """GENERAL"""
     name: MS = mapped_column(String(100))
     time: MI = mapped_column(Integer)
-    country: MOS = mapped_column(String(30), nullable=True)
+    country: MOS = mapped_column(String(50), nullable=True)
     state: MOS = mapped_column(String(10), nullable=True)
     district: MOS = mapped_column(String(10), nullable=True)
     start_date: MS = mapped_column(String(10))
@@ -156,17 +156,17 @@ class Event(_Event, Model):
         if HAS_RP.get(self.year, False):
             clean["metrics"]["rp_pred"] = {
                 "count": self.rp_count,
-                "rp_1": {
+                key_to_name[self.year]["rp_1"]: {
                     "error": self.epa_rp_1_error,
                     "acc": self.epa_rp_1_acc,
                 },
-                "rp_2": {
+                key_to_name[self.year]["rp_2"]: {
                     "error": self.epa_rp_2_error,
                     "acc": self.epa_rp_2_acc,
                 },
             }
             if HAS_RP3.get(self.year, False):
-                clean["metrics"]["rp_pred"]["rp_3"] = {
+                clean["metrics"]["rp_pred"][key_to_name[self.year]["rp_3"]] = {
                     "error": self.epa_rp_3_error,
                     "acc": self.epa_rp_3_acc,
                 }

@@ -16,7 +16,7 @@ class TeamORM(Base, ModelORM):
 
     """NO DEFAULTS"""
     name: MS = mapped_column(String(100))
-    country: MOS = mapped_column(String(30), nullable=True)
+    country: MOS = mapped_column(String(50), nullable=True)
     state: MOS = mapped_column(String(10), nullable=True)
     rookie_year: MOI = mapped_column(Integer, nullable=True)
 

@@ -23,9 +23,17 @@ BASE_KEYS = [
 # endgame points into dcPoints.
 HAS_ENDGAME = {2022: True, 2023: True, 2024: False, 2025: False, 2026: False}
 
-# Only Decode (2025-2026) has observable ranking points.
-HAS_RP = {2022: False, 2023: False, 2024: False, 2025: True, 2026: False}
-HAS_RP3 = {2022: False, 2023: False, 2024: False, 2025: True, 2026: False}
+# Decode (2025-2026) and the 2026-2027 game expose ranking points.
+HAS_RP = {2022: False, 2023: False, 2024: False, 2025: True, 2026: True}
+HAS_RP3 = {2022: False, 2023: False, 2024: False, 2025: True, 2026: True}
+RP_FIELDS = {
+    2025: ("movementRp", "goalRp", "patternRp"),
+    2026: ("swarmRp", "pollinator1Rp", "pollinator2Rp"),
+}
+RP_NAMES = {
+    2025: ("movement_rp", "goal_rp", "pattern_rp"),
+    2026: ("swarm_rp", "pollinator1_rp", "pollinator2_rp"),
+}
 
 # Raw FTCScout score field -> stable component name. Order defines comp_i.
 COMPONENTS: Dict[int, List[tuple]] = {
@@ -65,11 +73,18 @@ COMPONENTS: Dict[int, List[tuple]] = {
         ("dcPatternPoints", "dc_pattern_points"),
         ("dcDepotPoints", "dc_depot_points"),
     ],
-    # 2026-2027 breakdown not published yet; run total/auto/teleop only.
-    2026: [],
+    2026: [
+        ("autoLeavePoints", "auto_leave_points"),
+        ("autoParkPoints", "auto_park_points"),
+        ("autoHivePoints", "auto_hive_points"),
+        ("dcHivePoints", "dc_hive_points"),
+        ("dcFlowerPoints", "dc_flower_points"),
+        ("dcGardenPoints", "dc_garden_points"),
+        ("dcParkPoints", "dc_park_points"),
+    ],
 }
 
-# 2023 exposes pixel counts for these two components, not precomputed points.
+# FTCScout exposes pixel counts for these 2023 components, not precomputed points.
 DERIVED_SCORE_FIELDS = {
     2023: {
         "dcBackdropPoints": lambda raw: (raw.get("dcBackdrop") or 0) * 3,
@@ -106,10 +121,7 @@ for _season in SEASONS:
     if HAS_ENDGAME.get(_season, False):
         names["endgame"] = "endgame_points"
     if HAS_RP.get(_season, False):
-        names["rp_1"] = "rp_1"
-        names["rp_2"] = "rp_2"
-        if HAS_RP3.get(_season, False):
-            names["rp_3"] = "rp_3"
+        names.update({f"rp_{i + 1}": name for i, name in enumerate(RP_NAMES[_season])})
     for i, (_, name) in enumerate(COMPONENTS.get(_season, [])):
         names[f"comp_{i}"] = name
     key_to_name[_season] = names
@@ -137,9 +149,9 @@ def score_from_raw(season: int, raw: Dict[str, Any]) -> Dict[str, Any]:
         "auto": raw.get("autoPoints"),
         "teleop": raw.get("dcPoints"),
         "endgame": raw.get("egPoints") if HAS_ENDGAME.get(season) else None,
-        "rp_1": raw.get("movementRp") if HAS_RP.get(season) else None,
-        "rp_2": raw.get("goalRp") if HAS_RP.get(season) else None,
-        "rp_3": raw.get("patternRp") if HAS_RP3.get(season) else None,
+        "rp_1": raw.get(RP_FIELDS[season][0]) if HAS_RP.get(season) else None,
+        "rp_2": raw.get(RP_FIELDS[season][1]) if HAS_RP.get(season) else None,
+        "rp_3": raw.get(RP_FIELDS[season][2]) if HAS_RP3.get(season) else None,
         "comps": comps,
     }
 

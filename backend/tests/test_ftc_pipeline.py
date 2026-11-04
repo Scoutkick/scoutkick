@@ -122,13 +122,37 @@ class FtcPipelineTest(unittest.TestCase):
         self.assertEqual(score_2023["comps"][5], 4)
         self.assertEqual(score_2023["endgame"], 10)
 
+        score_2026 = score_from_raw(
+            2026,
+            {
+                "totalPoints": 65,
+                "totalPointsNp": 65,
+                "autoPoints": 23,
+                "dcPoints": 42,
+                "autoLeavePoints": 3,
+                "autoParkPoints": 0,
+                "autoHivePoints": 20,
+                "dcHivePoints": 30,
+                "dcFlowerPoints": 0,
+                "dcGardenPoints": 2,
+                "dcParkPoints": 10,
+                "swarmRp": False,
+                "pollinator1Rp": False,
+                "pollinator2Rp": False,
+            },
+        )
+        self.assertEqual(score_2026["comps"], [3, 0, 20, 30, 0, 2, 10])
+        self.assertFalse(score_2026["rp_1"])
+
     def test_vector_layout(self) -> None:
         self.assertEqual(len(all_keys[2025]), 18)
         self.assertEqual(all_keys[2025][0], "no_foul_points")
         self.assertEqual(all_keys[2025][4:7], ["rp_1", "rp_2", "rp_3"])
         self.assertEqual(all_keys[2024][4:7], ["empty"] * 3)
         self.assertEqual(len(all_keys[2026]), 18)
+        self.assertEqual(all_keys[2026][4:7], ["rp_1", "rp_2", "rp_3"])
         self.assertIn("comp_0", key_to_name[2025])
+        self.assertEqual(key_to_name[2026]["rp_1"], "swarm_rp")
 
     def test_agg_handles_missing_rp_components(self) -> None:
         year = Year(year=2022, score_mean=100.0, score_sd=10.0)

@@ -281,11 +281,12 @@ class Year(_Year, Model):
                     "champs": {"count": self.champs_rp_count},
                 }
                 for rp in rps:
-                    clean["metrics"]["rp_pred"]["season"][rp] = {
+                    name = key_to_name[self.year][rp]
+                    clean["metrics"]["rp_pred"]["season"][name] = {
                         "error": getattr(self, f"epa_{rp}_error"),
                         "acc": getattr(self, f"epa_{rp}_acc"),
                     }
-                    clean["metrics"]["rp_pred"]["champs"][rp] = {
+                    clean["metrics"]["rp_pred"]["champs"][name] = {
                         "error": getattr(self, f"epa_champs_{rp}_error"),
                         "acc": getattr(self, f"epa_champs_{rp}_acc"),
                     }

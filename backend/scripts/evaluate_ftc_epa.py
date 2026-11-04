@@ -52,10 +52,20 @@ def _win_metrics(rows) -> dict:
     return {"n": len(rows), "acc": correct / len(rows), "brier": brier}
 
 
+def _opr_by_team(team_events) -> dict:
+    return {
+        row["team"]: float(value)
+        for row in team_events
+        if (value := ((row.get("stats") or {}).get("opr") or {}).get("totalPoints"))
+        is not None
+    }
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--season", type=int, required=True)
     parser.add_argument("--no-opr", action="store_true")
+    parser.add_argument("--opr-event-limit", type=int, default=20)
     args = parser.parse_args()
 
     year = get_year(args.season)
@@ -74,13 +84,25 @@ def main() -> None:
     calibration_event = matches[0].event if matches else None
 
     opr: dict = {}
+    opr_events = sorted(
+        {m.event for m in matches if m.event != calibration_event},
+        key=lambda event: min(m.time for m in matches if m.event == event),
+    )
+    if args.opr_event_limit > 0:
+        opr_events = opr_events[: args.opr_event_limit]
     if not args.no_opr:
-        for event in sorted({m.event for m in matches}):
+        for event in opr_events:
             try:
-                opr[event] = {
-                    p["team"]: (p["stats"] or {}).get("opr", {}).get("totalPoints") or 0
-                    for p in get_event_teams(args.season, event, cache=False)
-                }
+                event_code = (
+                    event[len(str(args.season)) :]
+                    if event.startswith(str(args.season))
+                    else event
+                )
+                event_opr = _opr_by_team(
+                    get_event_teams(args.season, event_code, cache=False)
+                )
+                if event_opr:
+                    opr[event] = event_opr
             except Exception as e:  # ponytail: OPR is optional metadata
                 print(f"opr unavailable for {event}: {e}")
 
@@ -113,9 +135,7 @@ def main() -> None:
                     "actual_blue": m.blue_score,
                     "pred_red": m.epa_red_score_pred,
                     "pred_blue": m.epa_blue_score_pred,
-                    "prob": (
-                        m.epa_win_prob if m.epa_win_prob is not None else 0.5
-                    ),
+                    "prob": (m.epa_win_prob if m.epa_win_prob is not None else 0.5),
                 }
             )
 
@@ -161,10 +181,13 @@ def main() -> None:
         f"FTC season {season_label(args.season)} "
         f"({len(matches)} completed matches; excluding calibration event {calibration_event})"
     )
+    opr_label = "OPR_final_sample" if args.opr_event_limit > 0 else "OPR_final"
+    if not opr_rows and not args.no_opr:
+        print("  OPR_final unavailable: FTCScout returned no event OPR data")
     for name, rows in [
         ("EPA", epa_rows),
         ("team_mean", mean_rows),
-        ("OPR_final", opr_rows),
+        (opr_label, opr_rows),
     ]:
         if not rows:
             continue
