@@ -1,6 +1,7 @@
 import os
 import sys
 import unittest
+from datetime import date
 from typing import Dict, cast
 from unittest.mock import patch
 
@@ -8,9 +9,10 @@ from sqlalchemy import String
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+from scripts.evaluate_ftc_epa import _evaluation_rows, _metrics  # noqa: E402
 from src.data import avg, ftc  # noqa: E402
 from src.data.epa import agg  # noqa: E402
-from src.data.ftc import match_to_obj  # noqa: E402
+from src.data.ftc import _event_week, match_to_obj  # noqa: E402
 from src.data.utils import create_objs  # noqa: E402
 from src.db.models import Event, Match, TeamEvent, TeamYear, Year  # noqa: E402
 from src.db.models.event import EventORM  # noqa: E402
@@ -89,6 +91,47 @@ TEAMS_2025 = [
 
 
 class FtcPipelineTest(unittest.TestCase):
+    def test_event_week_uses_monday_anchor_and_reserves_champs_week(self) -> None:
+        monday = date(2024, 9, 23)
+        self.assertEqual(_event_week(date(2024, 9, 29), monday, False), 1)
+        self.assertEqual(_event_week(date(2024, 9, 30), monday, False), 2)
+        self.assertEqual(_event_week(date(2024, 9, 23), monday, True), 8)
+
+    def test_winner_metrics_exclude_ties_from_accuracy_only(self) -> None:
+        result = _metrics(
+            [
+                {"prob": 0.8, "actual": 1.0},
+                {"prob": 0.2, "actual": 0.0},
+                {"prob": 0.7, "actual": 0.5},
+            ]
+        )
+        self.assertEqual(result["decisive_n"], 2)
+        self.assertEqual(result["ties"], 1)
+        self.assertEqual(result["accuracy"], 1.0)
+        self.assertAlmostEqual(result["brier"], 0.04)
+
+    def test_evaluation_omits_calibration_event_and_counts_missing_predictions(
+        self,
+    ) -> None:
+        calibration = self._match("a", 1, 100, 50)
+        calibration.week = 1
+        calibration.epa_win_prob = 0.9
+        missing = self._match("b", 1, 40, 80)
+        missing.week = 2
+        missing.epa_win_prob = None
+        evaluated = self._match("b", 3, 40, 80)
+        evaluated.week = 2
+        evaluated.epa_win_prob = 0.2
+
+        calibration_event, calibration_count, missing_count, rows = _evaluation_rows(
+            [calibration, missing, evaluated]
+        )
+        self.assertEqual(calibration_event, "a")
+        self.assertEqual(calibration_count, 1)
+        self.assertEqual(missing_count, 1)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["actual"], 0.0)
+
     def test_season_label(self) -> None:
         self.assertEqual(season_label(2025), "2025-2026")
         self.assertEqual(season_label(2026), "2026-2027")
@@ -207,15 +250,31 @@ class FtcPipelineTest(unittest.TestCase):
         self.assertEqual(match.status, MatchStatus.UPCOMING)
         self.assertIsNone(match.red_comp_0)
 
-    def test_avg_uses_first_event(self) -> None:
+    def test_avg_uses_week_one_when_season_is_small(self) -> None:
         year = Year(year=2025)
         matches = [
             self._match("a", 1, 80, 60),
             self._match("a", 2, 100, 40),
-            self._match("b", 10, 500, 500),
+            self._match("b", 1, 500, 500),
         ]
+        matches[-1].week = 2
         avg.process_year(year, matches)
         self.assertAlmostEqual(year.score_mean or 0, 70.0)
+
+    def test_calibration_adds_early_weeks_until_100_alliance_scores(self) -> None:
+        matches = (
+            [self._match("w1", 1, 10, 20)]
+            + [self._match("w2", i + 2, 30, 40) for i in range(49)]
+            + [self._match("w3", 100, 500, 500)]
+        )
+        for match in matches[1:50]:
+            match.week = 2
+        matches[-1].week = 3
+
+        calibration = avg.get_calibration_matches(matches)
+
+        self.assertEqual(len(calibration), 50)
+        self.assertNotIn(matches[-1], calibration)
 
     def test_match_to_obj_skips_missing_team(self) -> None:
         raw = {
@@ -363,19 +422,23 @@ class FtcPipelineTest(unittest.TestCase):
         self.assertIn("2025AEDUS1", events)
         self.assertIn("2025AEDUS1_qm1", matches)
         self.assertEqual(matches["2025AEDUS1_qm1"].event, "2025AEDUS1")
+        self.assertEqual(events["2025AEDUS1"].week, 1)
+        self.assertEqual(matches["2025AEDUS1_qm1"].week, 1)
         self.assertEqual(len(team_events), 4)
         self.assertEqual(len(team_years), 4)
 
-    def _match(self, event: str, time: int, red: int, blue: int) -> Match:
+    def _match(
+        self, event: str, time: int, red: int, blue: int, week: int = 1
+    ) -> Match:
         return Match(  # type: ignore
-            key=f"{event}_qm1",
+            key=f"{event}_qm{time}",
             year=2025,
             event=event,
-            week=0,
+            week=week,
             elim=False,
             comp_level=CompLevel.QUAL,
             set_number=0,
-            match_number=1,
+            match_number=time,
             time=time,
             status=MatchStatus.COMPLETED,
             red_1=101,

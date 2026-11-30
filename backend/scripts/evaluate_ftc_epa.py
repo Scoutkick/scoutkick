@@ -1,204 +1,163 @@
-"""Compare stored EPA predictions with simple baselines for one FTC season.
+"""Evaluate stored FTC EPA winner probabilities by season.
 
 Usage (from backend/):
     python scripts/evaluate_ftc_epa.py --season 2025
-    python scripts/evaluate_ftc_epa.py --season 2025 --no-opr
 """
 
 import argparse
 import math
 import os
+import statistics
 import sys
+from collections import defaultdict
+from typing import Any, Dict, List, Optional
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+from src.data.avg import get_calibration_matches  # noqa: E402
 from src.db.read import get_matches, get_year  # noqa: E402
 from src.ftcscout.constants import season_label  # noqa: E402
-from src.ftcscout.read_ftcscout import get_event_teams  # noqa: E402
 from src.types.enums import MatchStatus, MatchWinner  # noqa: E402
 
-
-def _prob(red: float, blue: float, sd: float) -> float:
-    score_diff = max(-60.0, min(60.0, (red - blue) / max(sd, 1.0)))
-    return 1.0 / (1.0 + math.exp(-score_diff))
+EPS = 1e-15
 
 
-def _score_metrics(rows) -> dict:
+def _metrics(rows: List[Dict[str, Any]]) -> Dict[str, Any]:
     if not rows:
-        return {"n": 0}
-    pairs = [
-        (r[actual], r[predicted])
-        for r in rows
-        for actual, predicted in (
-            ("actual_red", "pred_red"),
-            ("actual_blue", "pred_blue"),
-        )
-    ]
-    errors = [abs(actual - predicted) for actual, predicted in pairs]
-    sq = [(actual - predicted) ** 2 for actual, predicted in pairs]
-    return {
+        return {
+            "n": 0,
+            "decisive_n": 0,
+            "ties": 0,
+            "accuracy": None,
+            "brier": float("nan"),
+            "log_loss": float("nan"),
+            "calibration_bias": float("nan"),
+        }
+
+    decisive = [row for row in rows if row["actual"] != 0.5]
+    brier = sum((row["prob"] - row["actual"]) ** 2 for row in rows) / len(rows)
+    log_loss = -sum(
+        row["actual"] * math.log(max(EPS, row["prob"]))
+        + (1 - row["actual"]) * math.log(max(EPS, 1 - row["prob"]))
+        for row in rows
+    ) / len(rows)
+
+    result: Dict[str, Any] = {
         "n": len(rows),
-        "mae": sum(errors) / len(errors),
-        "rmse": math.sqrt(sum(sq) / len(sq)),
+        "decisive_n": len(decisive),
+        "ties": len(rows) - len(decisive),
+        "brier": brier,
+        "log_loss": log_loss,
+        "calibration_bias": statistics.mean(row["prob"] for row in rows)
+        - statistics.mean(row["actual"] for row in rows),
     }
+    if decisive:
+        result["accuracy"] = sum(
+            (row["prob"] >= 0.5) == (row["actual"] == 1) for row in decisive
+        ) / len(decisive)
+    else:
+        result["accuracy"] = None
+    return result
 
 
-def _win_metrics(rows) -> dict:
-    rows = [r for r in rows if r["actual_win"] is not None]
-    if not rows:
-        return {"n": 0}
-    correct = sum((r["prob"] >= 0.5) == (r["actual_win"] == 1) for r in rows)
-    brier = sum((r["prob"] - r["actual_win"]) ** 2 for r in rows) / len(rows)
-    return {"n": len(rows), "acc": correct / len(rows), "brier": brier}
+def _actual_outcome(winner: Optional[MatchWinner]) -> Optional[float]:
+    if winner == MatchWinner.RED:
+        return 1.0
+    if winner == MatchWinner.BLUE:
+        return 0.0
+    if winner == MatchWinner.TIE:
+        return 0.5
+    return None
 
 
-def _opr_by_team(team_events) -> dict:
-    return {
-        row["team"]: float(value)
-        for row in team_events
-        if (value := ((row.get("stats") or {}).get("opr") or {}).get("totalPoints"))
-        is not None
-    }
+def _evaluation_rows(matches) -> tuple:
+    matches = sorted(matches, key=lambda m: (m.time, m.event, m.key))
+    calibration = get_calibration_matches(matches)
+    calibration_keys = {match.key for match in calibration}
+    calibration_event = calibration[0].event if calibration else None
+    rows: List[Dict[str, Any]] = []
+    missing_predictions = 0
+    calibration_matches = 0
+
+    for match in matches:
+        if match.key in calibration_keys:
+            calibration_matches += 1
+            continue
+
+        outcome = _actual_outcome(match.get_winner())
+        if outcome is None:
+            continue
+        if match.epa_win_prob is None:
+            missing_predictions += 1
+            continue
+        rows.append(
+            {
+                "event": match.event,
+                "prob": min(1 - EPS, max(EPS, match.epa_win_prob)),
+                "actual": outcome,
+            }
+        )
+
+    return calibration_event, calibration_matches, missing_predictions, rows
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser()
+    parser = argparse.ArgumentParser(description="Evaluate FTC EPA winner predictions.")
     parser.add_argument("--season", type=int, required=True)
-    parser.add_argument("--no-opr", action="store_true")
-    parser.add_argument("--opr-event-limit", type=int, default=20)
+    parser.add_argument("--min-event-matches", type=int, default=10)
     args = parser.parse_args()
 
     year = get_year(args.season)
     if year is None:
         raise SystemExit(f"No stored data for season {args.season}")
-    sd = year.score_sd or 1.0
 
     matches = [
-        m
-        for m in get_matches(year=args.season)
-        if m.status == MatchStatus.COMPLETED
-        and m.red_score is not None
-        and m.blue_score is not None
+        match
+        for match in get_matches(year=args.season)
+        if match.status == MatchStatus.COMPLETED
+        and match.red_score is not None
+        and match.blue_score is not None
     ]
-    matches.sort(key=lambda m: m.time)
-    calibration_event = matches[0].event if matches else None
+    (
+        calibration_event,
+        calibration_matches,
+        missing_predictions,
+        rows,
+    ) = _evaluation_rows(matches)
+    overall = _metrics(rows)
 
-    opr: dict = {}
-    opr_events = sorted(
-        {m.event for m in matches if m.event != calibration_event},
-        key=lambda event: min(m.time for m in matches if m.event == event),
-    )
-    if args.opr_event_limit > 0:
-        opr_events = opr_events[: args.opr_event_limit]
-    if not args.no_opr:
-        for event in opr_events:
-            try:
-                event_code = (
-                    event[len(str(args.season)) :]
-                    if event.startswith(str(args.season))
-                    else event
-                )
-                event_opr = _opr_by_team(
-                    get_event_teams(args.season, event_code, cache=False)
-                )
-                if event_opr:
-                    opr[event] = event_opr
-            except Exception as e:  # ponytail: OPR is optional metadata
-                print(f"opr unavailable for {event}: {e}")
+    event_rows: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
+    for row in rows:
+        event_rows[row["event"]].append(row)
+    eligible_events = [
+        _metrics(event_matches)
+        for event_matches in event_rows.values()
+        if len(event_matches) >= args.min_event_matches
+    ]
 
-    team_sum: dict = {}
-    team_count: dict = {}
-    default = (year.score_mean or year.no_foul_mean or 0) / 2
-
-    epa_rows, mean_rows, opr_rows = [], [], []
-    for m in matches:
-        include_in_metrics = m.event != calibration_event
-        red_teams = m.get_red()
-        blue_teams = m.get_blue()
-        actual_win = None
-        winner = m.get_winner()
-        if winner == MatchWinner.RED:
-            actual_win = 1
-        elif winner == MatchWinner.BLUE:
-            actual_win = 0
-
-        base = {"actual_win": actual_win}
-        if (
-            include_in_metrics
-            and m.epa_red_score_pred is not None
-            and m.epa_blue_score_pred is not None
-        ):
-            epa_rows.append(
-                {
-                    **base,
-                    "actual_red": m.red_score,
-                    "actual_blue": m.blue_score,
-                    "pred_red": m.epa_red_score_pred,
-                    "pred_blue": m.epa_blue_score_pred,
-                    "prob": (m.epa_win_prob if m.epa_win_prob is not None else 0.5),
-                }
-            )
-
-        red_mean = sum(
-            team_sum.get(t, default) / max(team_count.get(t, 1), 1) for t in red_teams
-        )
-        blue_mean = sum(
-            team_sum.get(t, default) / max(team_count.get(t, 1), 1) for t in blue_teams
-        )
-        if include_in_metrics:
-            mean_rows.append(
-                {
-                    **base,
-                    "actual_red": m.red_score,
-                    "actual_blue": m.blue_score,
-                    "pred_red": red_mean,
-                    "pred_blue": blue_mean,
-                    "prob": _prob(red_mean, blue_mean, sd),
-                }
-            )
-
-        if include_in_metrics and m.event in opr:
-            red_opr = sum(opr[m.event].get(t, 0) for t in red_teams)
-            blue_opr = sum(opr[m.event].get(t, 0) for t in blue_teams)
-            opr_rows.append(
-                {
-                    **base,
-                    "actual_red": m.red_score,
-                    "actual_blue": m.blue_score,
-                    "pred_red": red_opr,
-                    "pred_blue": blue_opr,
-                    "prob": _prob(red_opr, blue_opr, sd),
-                }
-            )
-
-        for team, score in [(t, m.red_score) for t in red_teams] + [
-            (t, m.blue_score) for t in blue_teams
-        ]:
-            team_sum[team] = team_sum.get(team, 0.0) + score
-            team_count[team] = team_count.get(team, 0) + 1
-
+    print(f"FTC season {season_label(args.season)}")
     print(
-        f"FTC season {season_label(args.season)} "
-        f"({len(matches)} completed matches; excluding calibration event {calibration_event})"
+        f"  completed={len(matches)} calibration_start_event={calibration_event} "
+        f"calibration_matches={calibration_matches} missing_predictions={missing_predictions}"
     )
-    opr_label = "OPR_final_sample" if args.opr_event_limit > 0 else "OPR_final"
-    if not opr_rows and not args.no_opr:
-        print("  OPR_final unavailable: FTCScout returned no event OPR data")
-    for name, rows in [
-        ("EPA", epa_rows),
-        ("team_mean", mean_rows),
-        (opr_label, opr_rows),
-    ]:
-        if not rows:
-            continue
-        sm = _score_metrics(rows)
-        wm = _win_metrics(rows)
+    print(
+        f"  EPA n={overall['n']} decisive={overall['decisive_n']} ties={overall['ties']} "
+        f"accuracy={overall['accuracy'] if overall['accuracy'] is not None else 'n/a'} "
+        f"brier={overall.get('brier', float('nan')):.4f} "
+        f"log_loss={overall.get('log_loss', float('nan')):.4f} "
+        f"calibration_bias={overall.get('calibration_bias', float('nan')):+.4f}"
+    )
+    if eligible_events:
+        event_accuracies = [
+            e["accuracy"] for e in eligible_events if e["accuracy"] is not None
+        ]
         print(
-            f"  {name:10s} n={sm['n']:5d} "
-            f"score_mae={sm['mae']:6.2f} "
-            f"score_rmse={sm['rmse']:6.2f} "
-            f"acc={wm.get('acc', 0):.3f} brier={wm.get('brier', 0):.4f}"
+            f"  events (n >= {args.min_event_matches}): {len(eligible_events)} "
+            f"median_accuracy={statistics.median(event_accuracies) if event_accuracies else float('nan'):.3f} "
+            f"median_brier={statistics.median(e['brier'] for e in eligible_events):.4f}"
         )
+    else:
+        print(f"  no events have {args.min_event_matches} evaluated matches")
 
 
 if __name__ == "__main__":

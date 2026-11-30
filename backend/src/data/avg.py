@@ -1,20 +1,32 @@
 import statistics
-from typing import Callable, List, Optional, Tuple
+from typing import Callable, Dict, List, Optional, Tuple
 
 from src.db.models import Match, Year
 from src.types.enums import MatchStatus
 from src.utils.utils import r
 
+MIN_CALIBRATION_SCORES = 100
+
+
+def get_calibration_matches(matches: List[Match]) -> List[Match]:
+    by_week: Dict[int, List[Match]] = {}
+    for match in matches:
+        if match.status == MatchStatus.COMPLETED and 1 <= match.week < 8:
+            by_week.setdefault(match.week, []).append(match)
+
+    first_week = by_week.get(1, [])
+    calibration: List[Match] = []
+    for week in sorted(by_week):
+        calibration.extend(by_week[week])
+        if 2 * len(calibration) >= MIN_CALIBRATION_SCORES:
+            return calibration
+
+    # ponytail: <50 matches falls back to week 1; revisit after evaluation.
+    return first_week
+
 
 def process_year(year: Year, matches: List[Match]) -> Year:
-    completed = [m for m in matches if m.status == MatchStatus.COMPLETED]
-    if completed:
-        # Calibrate on the first event only, so later results don't leak into
-        # early-season predictions.
-        first_event = min(completed, key=lambda m: m.time).event
-        calibration = [m for m in completed if m.event == first_event]
-    else:
-        calibration = []
+    calibration = get_calibration_matches(matches)
 
     def get_mean(
         red_accessor: Callable[[Match], Optional[float]],

@@ -1,5 +1,5 @@
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import Dict, List, Optional, Set, Tuple
 
 from src.constants import CURR_YEAR
@@ -32,6 +32,16 @@ def get_timestamp_from_iso(s: Optional[str]) -> Optional[int]:
         return int(datetime.fromisoformat(s.replace("Z", "+00:00")).timestamp())
     except (ValueError, TypeError):
         return None
+
+
+def _event_week(
+    start_date: Optional[date], first_week_monday: Optional[date], is_champs: bool
+) -> int:
+    if is_champs:
+        return 8
+    if start_date is None or first_week_monday is None:
+        return 0
+    return min(7, (start_date - first_week_monday).days // 7 + 1)
 
 
 def get_match_number(match_id: int) -> int:
@@ -236,6 +246,20 @@ def process_year(
 
     # only events with played matches matter for EPA
     events = [ev for ev in get_events_ftc(year_num, cache=cache) if ev["has_matches"]]
+    event_dates = {
+        ev["code"]: datetime.strptime(ev["start"], "%Y-%m-%d").date()
+        for ev in events
+        if ev["start"]
+    }
+    regular_dates = [
+        event_dates[ev["code"]]
+        for ev in events
+        if ev["code"] in event_dates and not EventType(ev["type"]).is_champs()
+    ]
+    first_date = min(regular_dates, default=None)
+    first_week_monday = (
+        first_date - timedelta(days=first_date.weekday()) if first_date else None
+    )
 
     def load_event(ev: FtcEvent) -> Tuple[FtcEvent, list, list]:
         code = ev["code"]
@@ -258,7 +282,7 @@ def process_year(
         key = f"{year_num}{code}"
         etype = EventType(ev["type"])
         event_time = get_timestamp_from_str(ev["start"])
-        week = 8 if etype.is_champs() else 0
+        week = _event_week(event_dates.get(code), first_week_monday, etype.is_champs())
 
         event_teams: Set[int] = set()
         rankings: Dict[int, int] = {}
