@@ -1,5 +1,5 @@
 import os
-from typing import List
+from typing import List, Optional
 
 # GLOBAL
 
@@ -8,26 +8,19 @@ PROD = os.getenv("PROD", "False") == "True"
 # 8001 emulates the data server locally. Production must set its own endpoint.
 BACKEND_URL = os.getenv("BACKEND_URL", "" if PROD else "http://localhost:8001")
 
-# DB
 
-CRDB_USER = os.getenv("CRDB_USER", "")
-CRDB_PWD = os.getenv("CRDB_PWD", "")
-CRDB_HOST = os.getenv("CRDB_HOST", "")
+def database_url_for_env(prod: bool, database_url: Optional[str] = None) -> str:
+    """Return a PostgreSQL SQLAlchemy URL; normalize Render's legacy prefix."""
+    if database_url:
+        if database_url.startswith("postgres://"):
+            return database_url.replace("postgres://", "postgresql://", 1)
+        return database_url
+    if prod:
+        raise RuntimeError("DATABASE_URL must be set in production")
+    return "postgresql+psycopg2://root@localhost:5432/scoutkick"
 
-CONN_STR = os.getenv(
-    "DATABASE_URL",
-    (
-        "cockroachdb://"
-        + CRDB_USER
-        + ":"
-        + CRDB_PWD
-        + "@"
-        + CRDB_HOST
-        + "/scoutkick?sslmode=verify-full&sslrootcert=root.crt"
-    )
-    if PROD
-    else "cockroachdb://root@localhost:26257/scoutkick?sslmode=disable",
-)
+
+CONN_STR = database_url_for_env(PROD, os.getenv("DATABASE_URL"))
 
 # API
 

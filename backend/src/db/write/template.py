@@ -3,7 +3,6 @@ from typing import Any, Callable, Dict, List, Tuple, Type
 import attr
 from sqlalchemy.dialects import postgresql
 from sqlalchemy.orm.session import Session as SessionType
-from sqlalchemy_cockroachdb import run_transaction  # type: ignore
 
 from src.db.main import Session
 from src.db.models.etag import ETagORM
@@ -60,7 +59,7 @@ def _update(
 
 
 def write_all(items: List[Tuple[Type[TModelORM], List[Any], bool]]) -> None:
-    def callback(session: SessionType):
+    with Session.begin() as session:
         for orm_type, objs, insert_only in items:
             if not objs:
                 continue
@@ -70,8 +69,6 @@ def write_all(items: List[Tuple[Type[TModelORM], List[Any], bool]]) -> None:
                 _insert(session, orm_type, data)
             else:
                 _update(session, orm_type, pk, data)
-
-    run_transaction(Session, callback)
 
 
 def update_template(
