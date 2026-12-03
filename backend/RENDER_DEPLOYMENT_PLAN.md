@@ -26,7 +26,7 @@ client package, or video-analysis services.
    HTTP routes; keep public read endpoints public.
 5. [x] **Render blueprint and refresh command** — declare the API, database, and
    scheduled refresh; document the one-time historical backfill and deployment.
-6. [ ] **CI and verification** — run tests, formatting/lint checks, and validate
+6. [x] **CI and verification** — run tests, formatting/lint checks, and validate
    the Render blueprint before final deployment.
 
 Each task should land as its own commit. Provisioning resources in a Render
