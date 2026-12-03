@@ -24,10 +24,10 @@ client package, or video-analysis services.
    check; keep destructive full rebuilds out of web-service startup.
 4. [x] **Maintenance security** — require a dedicated secret for data-maintenance
    HTTP routes; keep public read endpoints public.
-5. [ ] **Render blueprint and refresh command** — declare the API, database, and
+5. [x] **Render blueprint and refresh command** — declare the API, database, and
    scheduled refresh; document the one-time historical backfill and deployment.
-6. [ ] **Verification** — run tests, formatting/type checks, and validate the
-   Render blueprint before final deployment.
+6. [ ] **CI and verification** — run tests, formatting/lint checks, and validate
+   the Render blueprint before final deployment.
 
 Each task should land as its own commit. Provisioning resources in a Render
 account is a separate operator action and cannot be performed from this repo.

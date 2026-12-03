@@ -1,0 +1,52 @@
+databases:
+  - name: scoutkick-db
+    plan: basic-1gb
+    region: oregon
+    postgresMajorVersion: "16"
+    databaseName: scoutkick
+    user: scoutkick
+    diskSizeGB: 5
+
+services:
+  - type: web
+    name: scoutkick-api
+    runtime: python
+    rootDir: backend
+    region: oregon
+    plan: 1c-2g
+    buildCommand: pip install -r requirements.txt
+    preDeployCommand: python scripts/init_db.py
+    startCommand: gunicorn -w 2 -k uvicorn.workers.UvicornWorker --timeout 120 main:app --bind 0.0.0.0:$PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.11
+      - key: PROD
+        value: "True"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: scoutkick-db
+          property: connectionString
+      - key: DATA_API_KEY
+        generateValue: true
+      - key: API_SECRET
+        generateValue: true
+
+  - type: cron
+    name: scoutkick-current-season-refresh
+    runtime: python
+    rootDir: backend
+    region: oregon
+    plan: 1c-2g
+    schedule: "0 * * * *"
+    buildCommand: pip install -r requirements.txt
+    startCommand: python scripts/update_current_season.py
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.11
+      - key: PROD
+        value: "True"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: scoutkick-db
+          property: connectionString
