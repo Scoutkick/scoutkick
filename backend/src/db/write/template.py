@@ -4,7 +4,7 @@ import attr
 from sqlalchemy.dialects import postgresql
 from sqlalchemy.orm.session import Session as SessionType
 
-from src.db.main import Session
+from src.db.main import Session, run_transaction
 from src.db.models.etag import ETagORM
 from src.db.models.event import EventORM
 from src.db.models.main import TModel, TModelORM
@@ -59,7 +59,7 @@ def _update(
 
 
 def write_all(items: List[Tuple[Type[TModelORM], List[Any], bool]]) -> None:
-    with Session.begin() as session:
+    def callback(session: SessionType) -> None:
         for orm_type, objs, insert_only in items:
             if not objs:
                 continue
@@ -69,6 +69,8 @@ def write_all(items: List[Tuple[Type[TModelORM], List[Any], bool]]) -> None:
                 _insert(session, orm_type, data)
             else:
                 _update(session, orm_type, pk, data)
+
+    run_transaction(Session, callback)
 
 
 def update_template(

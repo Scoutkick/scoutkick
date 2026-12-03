@@ -1,9 +1,7 @@
 from typing import List, Optional
 
 from sqlalchemy.orm.session import Session as SessionType
-from sqlalchemy_cockroachdb import run_transaction  # type: ignore
-
-from src.db.main import Session
+from src.db.main import Session, run_transaction
 from src.db.models.year import Year, YearORM
 from src.db.read.main import common_filters
 
