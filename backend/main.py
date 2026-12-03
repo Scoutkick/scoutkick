@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse
 from pyinstrument import Profiler
+from sqlalchemy import text
 
 load_dotenv()
 
@@ -14,6 +15,7 @@ load_dotenv()
 from src.api.router import router as api_router
 from src.auth import generate_api_key, get_api_key
 from src.constants import CONN_STR, PROD
+from src.db.main import engine
 from src.data.router import (
     data_router as data_data_router,
     site_router as data_site_router,
@@ -31,6 +33,14 @@ app = FastAPI(
     # dependencies=[Depends(get_api_key)],
     swagger_ui_parameters={"persistAuthorization": True},
 )
+
+
+@app.get("/health", include_in_schema=False)
+def health():
+    with engine.connect() as connection:
+        connection.execute(text("SELECT 1"))
+    return {"status": "ok"}
+
 
 origins = [
     "http://localhost:3000",

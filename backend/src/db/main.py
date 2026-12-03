@@ -14,6 +14,11 @@ class Base(MappedAsDataclass, DeclarativeBase):
     pass
 
 
+def create_schema() -> None:
+    """Create missing tables without deleting or altering existing data."""
+    Base.metadata.create_all(engine)
+
+
 def clean_db() -> None:
     Base.metadata.drop_all(bind=engine)
     Base.metadata.create_all(engine)
