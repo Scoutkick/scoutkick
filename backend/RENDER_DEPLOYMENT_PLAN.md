@@ -17,16 +17,16 @@ client package, or video-analysis services.
 
 ## Commit-sized tasks
 
-1. **This plan** — record scope, decisions, risks, and acceptance criteria.
-2. **PostgreSQL adapter** — remove the Cockroach-specific transaction wrapper,
+1. [x] **This plan** — record scope, decisions, risks, and acceptance criteria.
+2. [x] **PostgreSQL adapter** — remove the Cockroach-specific transaction wrapper,
    consume `DATABASE_URL`, and add tests for URL/config handling.
-3. **Safe database bootstrap** — add idempotent schema creation and a health
+3. [x] **Safe database bootstrap** — add idempotent schema creation and a health
    check; keep destructive full rebuilds out of web-service startup.
-4. **Maintenance security** — require a dedicated secret for data-maintenance
+4. [x] **Maintenance security** — require a dedicated secret for data-maintenance
    HTTP routes; keep public read endpoints public.
-5. **Render blueprint and refresh command** — declare the API, database, and
+5. [ ] **Render blueprint and refresh command** — declare the API, database, and
    scheduled refresh; document the one-time historical backfill and deployment.
-6. **Verification** — run tests, formatting/type checks, and validate the
+6. [ ] **Verification** — run tests, formatting/type checks, and validate the
    Render blueprint before final deployment.
 
 Each task should land as its own commit. Provisioning resources in a Render

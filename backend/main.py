@@ -16,10 +16,7 @@ from src.api.router import router as api_router
 from src.auth import generate_api_key, get_api_key
 from src.constants import CONN_STR, PROD
 from src.db.main import engine
-from src.data.router import (
-    data_router as data_data_router,
-    site_router as data_site_router,
-)
+from src.data.router import data_router as data_data_router
 from src.site.router import router as site_router
 
 """
@@ -100,5 +97,4 @@ def get_generate_key(counter: int, request: Request):
 app.include_router(router, include_in_schema=False)
 app.include_router(api_router, prefix="/v3")
 app.include_router(data_data_router, prefix="/v3/data", include_in_schema=False)
-app.include_router(data_site_router, prefix="/v3/site", include_in_schema=False)
 app.include_router(site_router, prefix="/v3/site", include_in_schema=False)

@@ -5,9 +5,6 @@ from typing import List, Optional
 
 PROD = os.getenv("PROD", "False") == "True"
 
-# 8001 emulates the data server locally. Production must set its own endpoint.
-BACKEND_URL = os.getenv("BACKEND_URL", "" if PROD else "http://localhost:8001")
-
 
 def database_url_for_env(prod: bool, database_url: Optional[str] = None) -> str:
     """Return a PostgreSQL SQLAlchemy URL; normalize Render's legacy prefix."""
